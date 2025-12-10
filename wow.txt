@@ -1,0 +1,137 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deeeity/mercury-lib/master/src.lua"))()
+
+local gui = Library:create{
+    Name = "jsp was here",
+    Size = UDim2.fromOffset(600, 400),
+    Theme = Library.Themes.Dark,
+    Link = "https://github.com/jsp/gag_visual"
+}
+local Tab = gui:Tab{
+	Name = "Pet Spawner",
+	Icon = "rbxassetid://8569322835"
+}
+local Tab1 = gui:Tab{
+	Name = "Seed Spawner",
+	Icon = "rbxassetid://8569322835"
+}
+local petName = "Raccoon"
+local petWeight = 1
+local petAge = 1
+Tab:dropdown({
+    Name = "Pets",
+    StartingText = "Raccoon",
+    Items = (function() pets = {};for i,v in pairs(require(ReplicatedStorage.Data.PetRegistry.PetList)) do table.insert(pets, i) end return pets end)(),
+    Description = "Select the pet you want to spawn",
+    Callback = function(v)
+        petName = v
+    end,
+})
+Tab:Textbox({
+    Name = "Pet Weight",
+    PlaceholderText = "1",
+    CurrentValue = "",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(value)
+        petWeight = tonumber(value) or 1
+    end
+})
+Tab:Textbox({
+    Name = "Pet Age",
+    PlaceholderText = "1",
+    CurrentValue = "",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(value)
+        petAge = tonumber(value) or 1
+    end
+})
+Tab:Button({
+	Description = nil,
+    Name = "Spawn",
+    Callback = function()
+        local petData = require(ReplicatedStorage.Data.PetRegistry.PetList)[petName]
+		local tool = Instance.new("Tool")
+		tool.Name = petName .. " [" .. string.format("%.2f",petWeight) .. " KG] [Age "..string.format("%.2f",petAge).."]"
+		tool.RequiresHandle = true
+		tool:SetAttribute("ItemType", "Pet")
+		tool:SetAttribute("Favorite", false)
+		tool:SetAttribute("OWNER", game:GetService("Players").LocalPlayer.Name)
+		tool:SetAttribute("PET_UUID", game:GetService("HttpService"):GenerateGUID(true))
+		local petdata = require(ReplicatedStorage.Data.PetRegistry.PetList)[petName]
+		local petmodel = petdata.Model
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(1, 1, 1)
+		handle.Transparency = 1
+		handle.CanCollide = false
+		handle.Anchored = false
+		handle.Parent = tool
+		local model = petmodel:Clone()
+		model.Name = "PetModel"
+		local primary = model.PrimaryPart
+		scale = petWeight / 4
+		for _, part in ipairs(model:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.Size *= scale
+				part.CanCollide = false
+				local relativePos = primary.CFrame:PointToObjectSpace(part.Position)
+				local newPos = primary.CFrame:PointToWorldSpace(relativePos * scale)
+				part.CFrame = CFrame.new(newPos) * (part.CFrame - part.CFrame.Position)
+			end
+		end
+		model:SetPrimaryPartCFrame(handle.CFrame * CFrame.new(0, 0.2, 0.17861) * petdata.WeldOffset)
+		model.Parent = tool
+		for _, part in ipairs(model:GetDescendants()) do
+			if part:IsA("BasePart") then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = part
+				weld.Parent = handle
+				part.Anchored = false
+				part.CanCollide = false
+			end
+		end
+		tool.Parent = LocalPlayer.Backpack
+    end
+})
+local seedName = ""
+Tab1:dropdown({
+    Name = "Seeds",
+    StartingText = "N/A",
+	Items = (function() seeds = {};for i,v in pairs(require(ReplicatedStorage.Data.SeedData)) do table.insert(seeds, i) end return seeds end)(),
+	Description = "Select the seed you want to spawn",
+    Callback = function(v)
+        seedName = v
+    end
+})
+Tab1:Button({
+	Description = nil,
+    Name = "Spawn",
+    Callback = function()
+        local seedData = require(ReplicatedStorage.Data.SeedData)[seedName]
+        local tool = Instance.new("Tool")
+        tool.Name = seedData.SeedName .. " [X" .. (tool:GetAttribute("Quantity") or 0) + 1 .. "]"
+        tool:SetAttribute("ItemType", "Holdable")
+        tool:SetAttribute("SeedName", seedName)
+        tool:SetAttribute("Quantity", (tool:GetAttribute("Quantity") or 0) + 1)
+        local seedModel = ReplicatedStorage.Seed_Models:FindFirstChild(seedName)
+        if seedModel then
+            local handle = seedModel:Clone()
+            handle.Name = "Handle"
+            handle.Parent = tool
+        end
+        tool.Equipped:Connect(function()
+            local character = LocalPlayer.Character
+            if character then
+                local rightArm = character:WaitForChild("Right Arm")
+                local rightGrip = rightArm:WaitForChild("RightGrip")
+                rightGrip.C0 = CFrame.new(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
+                rightGrip.C1 = CFrame.new(0.2, -0.448717117, 0.231557086, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+            end
+        end)
+        tool.Parent = LocalPlayer.Backpack
+    end
+})
